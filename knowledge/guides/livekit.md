@@ -29,11 +29,11 @@ supported yet), Python 3.10 to 3.14.
 3. Choose a voice with the `list_voices` tool (or `await tts.list_voices(...)`)
    and note its `id`, `language` and `model`.
 
-4. Pass the TTS to the session:
+4. Pass the STT and the TTS to the session:
 
    ```python
    from livekit.agents import Agent, AgentServer, AgentSession, JobContext, cli
-   from livekit.plugins import bakbak, deepgram, openai
+   from livekit.plugins import bakbak, openai
 
    server = AgentServer()
 
@@ -41,7 +41,7 @@ supported yet), Python 3.10 to 3.14.
    @server.rtc_session()
    async def entrypoint(ctx: JobContext) -> None:
        session = AgentSession(
-           stt=deepgram.STT(model="nova-3", language="multi"),
+           stt=bakbak.STT(language_hints=["hi", "en"]),  # k1: Hindi and code-mixed English
            llm=openai.LLM(model="gpt-4o-mini"),
            tts=bakbak.TTS(
                voice_id="009ae8b5-4a03-492d-af1c-3055989ac734",  # Anika M1, from list_voices
@@ -59,7 +59,8 @@ supported yet), Python 3.10 to 3.14.
        cli.run_app(server)
    ```
 
-   Replacing another TTS plugin is the same one-line change: `tts=bakbak.TTS(...)`.
+   Replacing another plugin is a one-line change: `tts=bakbak.TTS(...)` for speech,
+   `stt=bakbak.STT(...)` for transcription. Each works without the other.
 
 5. Run it: `python agent.py console` to talk in the terminal, or `python agent.py dev`
    for a room.
@@ -76,6 +77,27 @@ supported yet), Python 3.10 to 3.14.
 | `transport` | `"websocket"` | `"http"` (one SSE request per sentence) only where WebSockets are blocked. |
 | `tokenizer` | `bakbak.SentenceTokenizer()` | `SentenceTokenizer(eager_first_clause=True)` starts speech sooner when replies open with a long sentence. |
 | `text_pacing` | `False` | `True` batches sentences while plenty of audio is queued. |
+
+## Speech to text: `bakbak.STT`
+
+k1 transcribes in real time with interim results and detects the end of each turn
+itself (`enable_endpoint_detection=True`, the default), so `turn_detection="stt"`
+works. Languages: `as bn en gu hi kn ml mr or pa ta te`.
+
+| Option | Default | Notes |
+|---|---|---|
+| `language` | none: k1 detects it | Sent as the only hint. Codes, BCP-47 tags or names, as for `TTS`. |
+| `language_hints` | none | Languages to expect, for code-mixed speech: `["hi", "en"]`. |
+| `enable_endpoint_detection` | `True` | `False` leaves turns to LiveKit's VAD and turn detector. |
+| `max_endpoint_delay_ms` | server's (2000) | The longest k1 waits before ending a turn, 500 to 3000. |
+| `style` | `"formatted"` | `"formatted"`, `"mixed"`, `"native"` or `"auto"`. |
+| `sample_rate` | `16000` | Room audio is mixed to mono and resampled with about 4 ms of delay. |
+
+If the connection drops, the stream reconnects and resends the audio after the
+last final word (up to 30 s), so words are not lost; a heartbeat replaces a
+connection that goes silent. `stt.recognize(frames)` transcribes buffered audio
+as one file. Every option: `livekit-plugin`. The protocol underneath:
+`speech-to-text-streaming`.
 
 ## Multilingual agents
 

@@ -249,6 +249,7 @@ describe('claude.ai connector flow', () => {
         'list_voices',
         'read_docs',
         'search_docs',
+        'speech_to_text',
         'text_to_speech',
       ]);
       const docs = await client.callTool({ name: 'read_docs', arguments: { page: 'start-here' } });
@@ -559,6 +560,48 @@ describe('API key headers (Claude Code, Cursor, VS Code)', () => {
     });
     expect(res.status).toBe(401);
     expect(res.headers.get('www-authenticate')).toMatch(/invalid_token/);
+  });
+});
+
+describe('speech_to_text (hosted)', () => {
+  it('takes a link only, and reads its own audio links from disk', async () => {
+    const client = await mcpClient({ 'X-API-Key': TEST_KEY });
+    try {
+      const { tools } = await client.listTools();
+      const tool = tools.find((t) => t.name === 'speech_to_text')!;
+      expect(tool.inputSchema.required).toEqual(['audio_url']);
+      expect(Object.keys(tool.inputSchema.properties ?? {})).not.toContain('file_path');
+      expect(client.getInstructions()).toMatch(/speech_to_text/);
+
+      const tts = await client.callTool({
+        name: 'text_to_speech',
+        arguments: { text: 'नमस्ते', language: 'hi' },
+      });
+      const { audio_url } = tts.structuredContent as { audio_url: string };
+      // The link is on 127.0.0.1, which the link fetcher refuses: this works
+      // only because the server reads its own audio from disk.
+      const result = await client.callTool({
+        name: 'speech_to_text',
+        arguments: { audio_url, timestamps: true },
+      });
+      expect(result.isError, textOf(result)).toBeFalsy();
+      expect(result.structuredContent).toMatchObject({ model: 'k1', source: audio_url });
+      const upload = api.requests.filter((r) => r.path === '/transcribe').at(-1);
+      expect(upload?.file?.data.subarray(0, 4).toString()).toBe('RIFF');
+
+      const gone = await client.callTool({
+        name: 'speech_to_text',
+        arguments: { audio_url: `${base}/audio/AAAAAAAAAAAAAAAAAAAAAA.wav` },
+      });
+      expect(textOf(gone)).toMatch(/has expired/);
+      const elsewhere = await client.callTool({
+        name: 'speech_to_text',
+        arguments: { audio_url: `${base}/mcp` },
+      });
+      expect(textOf(elsewhere)).toMatch(/not a public address/);
+    } finally {
+      await client.close();
+    }
   });
 });
 

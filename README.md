@@ -1,21 +1,25 @@
 # Bakbak MCP server
 
 The official [Model Context Protocol](https://modelcontextprotocol.io) server for
-[Bakbak](https://bakbak.getraya.app), the text-to-speech API by Raya. It lets Claude, Cursor,
+[Bakbak](https://bakbak.getraya.app), the speech API by Raya. It lets Claude, Cursor,
 VS Code, Windsurf and any other MCP client speak text in Hindi, other Indian languages and
-English:
+English, and transcribe recordings in them:
 
 > "Read this paragraph aloud in Hindi with a calm female voice and save it as an MP3."
+>
+> "Transcribe ~/Downloads/support-call.wav and list what the customer asked for."
 
 It runs two ways:
 
-- **Local** (`npx bakbak-mcp`, stdio): audio is saved as files on your computer.
+- **Local** (`npx bakbak-mcp`, stdio): audio is saved as files on your computer, and files on
+  your computer can be transcribed.
 - **Hosted** (`https://mcp.bakbak.si/mcp`, streamable HTTP): nothing to install; audio comes
-  back as a private download link. Sign in with OAuth (claude.ai connectors) or send your API
-  key as a header.
+  back as a private download link, and audio to transcribe comes in as a link. Sign in with
+  OAuth (claude.ai connectors) or send your API key as a header.
 
 Both offer the same tools: [`text_to_speech`](#text_to_speech) and
-[`list_voices`](#list_voices) to make speech, and [`search_docs`](#search_docs) and
+[`list_voices`](#list_voices) to make speech, [`speech_to_text`](#speech_to_text) to transcribe
+it, and [`search_docs`](#search_docs) and
 [`read_docs`](#read_docs), Bakbak's developer documentation bundled into the server, so a
 coding assistant can integrate Bakbak into your app: the Python and JavaScript SDKs, the LiveKit
 Agents plugin, Pipecat, Twilio and other telephony, web and mobile apps, and the raw API from any
@@ -220,6 +224,33 @@ stream every piece over one WebSocket and join the samples under a single WAV he
 one request per piece and joins the frames. Clients that send a progress token get a progress
 notification per piece.
 
+### `speech_to_text`
+
+Transcribes a WAV or MP3 file, up to 32 MB, with the k1 model (`POST /transcribe`). Uses
+credits for every second of audio. Read-only: it changes nothing on your computer.
+
+| Parameter    | Type    | Default     | Description                                                                                                                                                                        |
+| ------------ | ------- | ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `file_path`  | string  | none        | Local mode only. The file: an absolute path, `~/…`, or a path relative to the output directory. Give `file_path` or `audio_url`.                                                   |
+| `audio_url`  | string  | none        | A public `http(s)` link to the file itself. Required in hosted mode, where `text_to_speech` links work too (read from the server's disk). Links that need a login are not fetched. |
+| `language`   | string  | detected    | `as`, `bn`, `en`, `gu`, `hi`, `kn`, `ml`, `mr`, `or`, `pa`, `ta` or `te`, if known. Code-mixed speech (Hinglish) works either way.                                                 |
+| `style`      | string  | `formatted` | `formatted` (punctuation, digits and amounts like ₹7,000, English words in Latin script), `mixed`, `native` or `auto`.                                                             |
+| `timestamps` | boolean | `false`     | Also return `segments`, one per utterance, with `start_ms`, `end_ms`, `text` and `language`.                                                                                       |
+
+It returns `structuredContent` with `transcript`, `language` (the main language heard),
+`duration_seconds`, `segments` (with `timestamps`), `model` (`k1`), `source` (the path or
+link) and `request_id`. The first text block is the transcript; the JSON block after it has
+the other fields, so a long transcript is not sent to the model twice.
+
+The file is checked before any credits are spent: it must be WAV or MP3 (other formats are
+named in the error, with an `ffmpeg` command to convert them), not empty and at most 32 MB.
+The upload is always named `audio.wav` or `audio.mp3`, so your file names stay on your
+computer. Links are fetched only from public addresses (never this machine or its private
+network, also after redirects), at most five redirects, within 60 s.
+
+For live audio (calls, microphones), use the real-time stream in the SDKs or the LiveKit
+plugin instead: see `read_docs` and <https://docs.bakbak.si/speech-to-text/streaming>.
+
 ### `list_voices`
 
 Lists voices. Free. Read-only.
@@ -314,6 +345,9 @@ That is the voice catalog of 22 November 2026; `list_voices` is the source of tr
 The server tells the model to pick a voice with `list_voices`, to pass the voice's own model,
 to write Hindi in Devanagari, and that synthesis costs credits.
 
+- "Transcribe `~/Recordings/standup.mp3` with timestamps and summarise who said what."
+- "Make a Hindi greeting with `text_to_speech`, then transcribe it to check the wording."
+
 For developers:
 
 - "Add Bakbak TTS to my LiveKit agent, in Hindi."
@@ -380,7 +414,9 @@ OAuth flow.
 
 Hosted mode also refuses, as tool errors and before spending credits, a call whose audio would
 exceed `MAX_OUTPUT_BYTES` (the message suggests `mp3`, `pcm_s16le`, a lower sample rate or
-splitting the text) and a call beyond `TTS_CONCURRENCY_PER_KEY` running calls for the key.
+splitting the text) and a call beyond `TTS_CONCURRENCY_PER_KEY` running calls for the key
+(counted separately for `text_to_speech` and `speech_to_text`). A transcription counts 64 MB
+against `INFLIGHT_AUDIO_BYTES` while it runs (the file, and its copy in the upload).
 
 ## Retries and timeouts
 
@@ -402,10 +438,15 @@ four); for very long texts, use local mode or split the text across calls.
 - Shorter text answers sooner: the server makes one request per 5,000 characters.
 - Lower sample rates and `mp3` make smaller files, which matters for `include_audio` and
   downloads.
+- For `speech_to_text`, a mono 16 kHz WAV or a 64 kbps MP3 uploads fastest; pass `language`
+  when you know it. In hosted mode, transcribing a `text_to_speech` link reads the file from
+  the server's disk, with no download.
 
 ## Privacy
 
-- **Local mode** sends text only to the Bakbak API you configured. Audio stays on your computer.
+- **Local mode** sends text, and audio you ask it to transcribe, only to the Bakbak API you
+  configured. Generated audio stays on your computer. `speech_to_text` with `audio_url`
+  downloads that link and nothing else.
   Nothing else is contacted: no telemetry, no update checks. The documentation tools read pages
   bundled in the package and make no network requests.
 - **Hosted mode** (`mcp.bakbak.si`) keeps no database:
@@ -414,7 +455,8 @@ four); for very long texts, use local mode or split the text across calls.
     key in the dashboard ends every connection that uses it.
   - Generated audio is stored on the server's disk for one hour under an unguessable link, then
     deleted. Anyone with the link can download it until then.
-  - Text is sent to the Bakbak API and is not stored or logged by this server. Logs record
+  - Text, and audio to transcribe, is sent to the Bakbak API and is not stored or logged by
+    this server; neither are transcripts or the links given to `speech_to_text`. Logs record
     request ids, sizes, timings, the caller's IP address and a one-way fingerprint of the key.
 
 Bakbak's privacy policy: <https://bakbak.si/privacy-policy>.

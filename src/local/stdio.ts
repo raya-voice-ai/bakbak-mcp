@@ -39,7 +39,16 @@ export function runStdio(options: StdioOptions): RunningStdio {
   const delivery = createLocalDelivery(outputDir);
 
   const handle = serveStdio(
-    () => createBakbakServer({ mode: 'local', backend, apiKey, voices, delivery, logger }),
+    () =>
+      createBakbakServer({
+        mode: 'local',
+        backend,
+        apiKey,
+        voices,
+        delivery,
+        logger,
+        inputDir: outputDir,
+      }),
     {
       onerror: (error) => {
         logger.warn('stdio error', { error });

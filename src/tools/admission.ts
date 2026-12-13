@@ -1,7 +1,9 @@
 /**
- * Hosted mode's limits on text_to_speech, checked before any credits are
- * spent: a cap on one call's estimated output, a cap on calls running at once
- * per key, and a server-wide budget of estimated bytes being produced.
+ * Hosted mode's limits on the audio tools, checked before any credits are
+ * spent: a cap on one text_to_speech call's estimated output, a cap on calls
+ * running at once per key (counted per tool), and a server-wide budget of
+ * bytes held at once: audio being produced, and audio being transcribed
+ * (held in memory, about twice: as fetched and as uploaded).
  */
 
 import type { ToolErrorDetails } from './errors.js';
@@ -25,6 +27,7 @@ const mb = (bytes: number): string => `${(bytes / MB).toFixed(bytes < 10 * MB ? 
 
 export class Admission {
   private readonly running = new Map<string, number>();
+  private readonly transcribing = new Map<string, number>();
   private inflight = 0;
 
   constructor(private readonly options: AdmissionOptions) {}
@@ -60,17 +63,45 @@ export class Admission {
         },
       };
     }
-    this.running.set(owner, running + 1);
-    this.inflight += estimatedBytes;
+    return this.take(this.running, owner, estimatedBytes);
+  }
+
+  /** Admits a speech_to_text call for `owner` that holds up to `bytes` in memory, or explains why not. */
+  admitTranscription(owner: string, bytes: number): Ticket | { refused: ToolErrorDetails } {
+    const running = this.transcribing.get(owner) ?? 0;
+    if (running >= this.options.perKeyConcurrency) {
+      return {
+        refused: {
+          message: `${running} speech_to_text calls are already running for this API key (the limit is ${this.options.perKeyConcurrency}).`,
+          next_step: 'Wait for one of them to finish, then try again.',
+          retryable: true,
+        },
+      };
+    }
+    if (this.inflight + bytes > this.options.inflightBytes) {
+      return {
+        refused: {
+          message: 'The server is busy with other large audio files.',
+          next_step: 'Try again in a minute.',
+          retryable: true,
+        },
+      };
+    }
+    return this.take(this.transcribing, owner, bytes);
+  }
+
+  private take(counts: Map<string, number>, owner: string, bytes: number): Ticket {
+    counts.set(owner, (counts.get(owner) ?? 0) + 1);
+    this.inflight += bytes;
     let released = false;
     return {
       release: () => {
         if (released) return;
         released = true;
-        this.inflight -= estimatedBytes;
-        const left = (this.running.get(owner) ?? 1) - 1;
-        if (left > 0) this.running.set(owner, left);
-        else this.running.delete(owner);
+        this.inflight -= bytes;
+        const left = (counts.get(owner) ?? 1) - 1;
+        if (left > 0) counts.set(owner, left);
+        else counts.delete(owner);
       },
     };
   }

@@ -1,5 +1,5 @@
 // Copies the upstream pages of the developer documentation pack into
-// knowledge/upstream/: the SDK and plugin READMEs, their examples, and three
+// knowledge/upstream/: the SDK and plugin READMEs, their examples, and five
 // pages of the documentation site (https://docs.bakbak.si, Fern). Each file gets
 // a small front matter (id, title, description, url) that build-knowledge.mjs
 // reads. Links to the documentation site's old address (docs.litwizlabs.com)
@@ -176,6 +176,26 @@ const SOURCES = [
     repo: 'docs',
     path: 'fern/docs/pages/text-to-speech/output-formats.mdx',
     url: `${DOCS_SITE}/text-to-speech/output-formats`,
+    transform: mdx,
+  },
+  {
+    id: 'speech-to-text',
+    title: 'Speech to text (k1): overview and whole files',
+    description:
+      'Bakbak STT with the k1 model: languages, output styles, POST /transcribe with model=k1 (fields, response with language, duration_ms and segments), billing and concurrency.',
+    repo: 'docs',
+    path: 'fern/docs/pages/speech-to-text/overview.mdx',
+    url: `${DOCS_SITE}/speech-to-text/overview`,
+    transform: mdx,
+  },
+  {
+    id: 'speech-to-text-streaming',
+    title: 'Real-time speech to text (WebSocket stream)',
+    description:
+      'The /v1/speech-to-text/stream protocol: start message, audio formats and sample rates, tokens (final and non-final), endpoint detection, finalize, keepalive and ping, errors and close codes, examples.',
+    repo: 'docs',
+    path: 'fern/docs/pages/speech-to-text/streaming.mdx',
+    url: `${DOCS_SITE}/speech-to-text/streaming`,
     transform: mdx,
   },
   ...[

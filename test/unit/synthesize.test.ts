@@ -45,6 +45,7 @@ function streamingClient(encoding = 'pcm_s16le'): TtsClient {
   return {
     listVoices: () => Promise.resolve([]),
     generate: () => Promise.reject(new Error('unused')),
+    transcribe: () => Promise.reject(new Error('unused')),
     async streamPieces(pieces, _params, onAudio) {
       let bytes = 0;
       for (const [i, piece] of pieces.entries()) {
@@ -108,6 +109,7 @@ describe('synthesize: long text', () => {
         });
       },
       streamPieces: () => Promise.reject(new Error('unused')),
+      transcribe: () => Promise.reject(new Error('unused')),
     };
     const sink = new RecordingSink();
     await expect(
@@ -126,6 +128,7 @@ describe('synthesize: long text', () => {
           contentType: 'audio/mpeg',
         }),
       streamPieces: () => Promise.reject(new Error('unused')),
+      transcribe: () => Promise.reject(new Error('unused')),
     };
     const sink = new RecordingSink();
     const result = await synthesize(backend, mp3Client, params({ container: 'mp3' }), sink);

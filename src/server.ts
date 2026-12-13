@@ -1,8 +1,8 @@
 /**
- * The MCP server: speech tools (text_to_speech, list_voices), developer
+ * The MCP server: speech tools (text_to_speech, speech_to_text, list_voices), developer
  * documentation tools (search_docs, read_docs) with the same pages as
  * resources, prompts, and short instructions. Identical in local and hosted
- * mode except for where audio goes.
+ * mode except for where audio goes, and where audio to transcribe comes from.
  */
 
 import { McpServer } from '@modelcontextprotocol/server';
@@ -22,17 +22,27 @@ import type { ToolEnv } from './tools/env.js';
 import type { ServerMode } from './tools/errors.js';
 import { LIST_VOICES_DESCRIPTION, listVoices } from './tools/listVoices.js';
 import {
+  hostedSttInput,
   hostedTtsInput,
   hostedTtsOutput,
   listVoicesInput,
   listVoicesOutput,
+  localSttInput,
   localTtsInput,
   localTtsOutput,
+  sttOutput,
 } from './tools/schemas.js';
+import { speechToText, speechToTextDescription } from './tools/speechToText.js';
 import { textToSpeech, textToSpeechDescription } from './tools/textToSpeech.js';
 import { PACKAGE_NAME, VERSION } from './version.js';
 
-export const TOOL_NAMES = ['text_to_speech', 'list_voices', 'search_docs', 'read_docs'] as const;
+export const TOOL_NAMES = [
+  'text_to_speech',
+  'speech_to_text',
+  'list_voices',
+  'search_docs',
+  'read_docs',
+] as const;
 
 /** Local mode can replace an existing file (`overwrite`), so it is destructive there. */
 function ttsAnnotations(mode: ServerMode) {
@@ -44,6 +54,15 @@ function ttsAnnotations(mode: ServerMode) {
     openWorldHint: true,
   };
 }
+
+/** Reads audio and returns text: it changes nothing, but spends credits on every call. */
+const STT_ANNOTATIONS = {
+  title: 'Speech to text',
+  readOnlyHint: true,
+  destructiveHint: false,
+  idempotentHint: false,
+  openWorldHint: true,
+};
 
 /** The documentation is bundled: read-only, and no outside world is touched. */
 const DOCS_ANNOTATIONS = {
@@ -98,6 +117,32 @@ export function createBakbakServer(env: ToolEnv): McpServer {
         annotations: ttsAnnotations(env.mode),
       },
       (args, ctx) => textToSpeech(args, env, ctx),
+    );
+  }
+
+  if (env.mode === 'local') {
+    server.registerTool(
+      'speech_to_text',
+      {
+        title: STT_ANNOTATIONS.title,
+        description: speechToTextDescription(env.mode),
+        inputSchema: localSttInput,
+        outputSchema: sttOutput,
+        annotations: STT_ANNOTATIONS,
+      },
+      (args, ctx) => speechToText(args, env, ctx),
+    );
+  } else {
+    server.registerTool(
+      'speech_to_text',
+      {
+        title: STT_ANNOTATIONS.title,
+        description: speechToTextDescription(env.mode),
+        inputSchema: hostedSttInput,
+        outputSchema: sttOutput,
+        annotations: STT_ANNOTATIONS,
+      },
+      (args, ctx) => speechToText(args, env, ctx),
     );
   }
 

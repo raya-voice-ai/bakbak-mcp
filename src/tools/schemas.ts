@@ -12,6 +12,8 @@ import {
   KNOWN_ENCODINGS,
   KNOWN_LANGUAGES,
   KNOWN_MODELS,
+  KNOWN_STT_LANGUAGES,
+  KNOWN_STT_STYLES,
 } from '../backend/types.js';
 import { codePointLength } from '../util.js';
 
@@ -181,3 +183,73 @@ export const listVoicesOutput = z.object({
 });
 
 export type ListVoicesOutput = z.infer<typeof listVoicesOutput>;
+
+const sttBase = {
+  language: openEnum(KNOWN_STT_LANGUAGES)
+    .optional()
+    .describe(
+      'The main language of the speech, if known: as, bn, en, gu, hi, kn, ml, mr, or, pa, ta or te. If omitted, k1 detects it. Code-mixed speech (Hinglish) works either way.',
+    ),
+  style: openEnum(KNOWN_STT_STYLES)
+    .optional()
+    .describe(
+      'Transcript style: formatted (the default: punctuation, digits and amounts like ₹7,000, English words in Latin script), mixed, native or auto.',
+    ),
+  timestamps: z
+    .boolean()
+    .default(false)
+    .describe(
+      'Also return segments: one per utterance, with start_ms, end_ms, text and language. For subtitles or finding where something was said.',
+    ),
+};
+
+const audioUrl = z
+  .string()
+  .min(1)
+  .max(4096)
+  .describe(
+    'A public http(s) link to the WAV or MP3 file, such as a text_to_speech download link. Links that need a login are not fetched.',
+  );
+
+/** `speech_to_text` arguments in local (stdio) mode: a file on this computer, or a link. */
+export const localSttInput = z.strictObject({
+  file_path: z
+    .string()
+    .min(1)
+    .optional()
+    .describe(
+      'The WAV or MP3 file to transcribe: an absolute path, or a path relative to the output directory. Give file_path or audio_url.',
+    ),
+  audio_url: audioUrl.optional(),
+  ...sttBase,
+});
+
+/** `speech_to_text` arguments in hosted (HTTP) mode: a link only. */
+export const hostedSttInput = z.strictObject({ audio_url: audioUrl, ...sttBase });
+
+export type LocalSttArgs = z.infer<typeof localSttInput>;
+export type HostedSttArgs = z.infer<typeof hostedSttInput>;
+export type SttArgs = Omit<HostedSttArgs, 'audio_url'> &
+  Partial<Pick<LocalSttArgs, 'file_path' | 'audio_url'>>;
+
+export const sttOutput = z.object({
+  transcript: z.string().describe('Everything said, as text.'),
+  language: z.string().optional().describe('The main language k1 heard.'),
+  duration_seconds: z.number().optional().describe('Length of the audio in seconds.'),
+  segments: z
+    .array(
+      z.object({
+        start_ms: z.number(),
+        end_ms: z.number(),
+        text: z.string(),
+        language: z.string().optional(),
+      }),
+    )
+    .optional()
+    .describe('One per utterance; only with timestamps.'),
+  model: z.string(),
+  source: z.string().describe('The file or link transcribed.'),
+  request_id: z.string().optional().describe('Bakbak request id, for support.'),
+});
+
+export type SttOutput = z.infer<typeof sttOutput>;

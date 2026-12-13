@@ -67,6 +67,7 @@ describe('stdio (the bundled server)', () => {
         'list_voices',
         'read_docs',
         'search_docs',
+        'speech_to_text',
         'text_to_speech',
       ]);
       // The documentation is inside the bundle: no files to ship next to it.
@@ -95,7 +96,7 @@ describe('stdio (the bundled server)', () => {
   it('starts without a key, lists tools, and explains how to set one', async () => {
     const { client, errors } = await spawnServer({});
     try {
-      expect((await client.listTools()).tools).toHaveLength(4);
+      expect((await client.listTools()).tools).toHaveLength(5);
       const result = await client.callTool({ name: 'list_voices', arguments: {} });
       expect(result.isError).toBe(true);
       expect(textOf(result)).toMatch(/BAKBAK_API_KEY/);

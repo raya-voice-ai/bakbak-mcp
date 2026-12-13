@@ -16,6 +16,7 @@ import { createBakbakServer } from '../server.js';
 import { fingerprint } from '../util.js';
 import { VERSION } from '../version.js';
 import { Admission } from '../tools/admission.js';
+import type { OwnAudio } from '../tools/env.js';
 import { VoiceCache } from '../voices.js';
 import { AudioStore } from './audioStore.js';
 import type { HostedConfig } from './config.js';
@@ -153,6 +154,16 @@ export function createHostedApp(options: HostedAppOptions): HostedApp {
     inflightBytes: config.inflightAudioBytes,
   });
   const delivery = createHostedDelivery(audioStore);
+  /** speech_to_text on one of this server's own links reads the file, with no network round trip. */
+  const audioPrefix = `${config.publicUrl}/audio/`;
+  const ownAudio = async (url: URL): Promise<OwnAudio | undefined> => {
+    const href = `${url.origin}${url.pathname}`;
+    if (!href.startsWith(audioPrefix)) return undefined;
+    const name = href.slice(audioPrefix.length);
+    if (!AUDIO_PATH.test(`/audio/${name}`)) return undefined;
+    const file = await audioStore.get(name);
+    return file ? { path: file.path } : { expired: true };
+  };
 
   const mcp = createMcpHandler(
     ({ authInfo }) => {
@@ -166,6 +177,7 @@ export function createHostedApp(options: HostedAppOptions): HostedApp {
         logger: logger.child({ key: typeof apiKey === 'string' ? fingerprint(apiKey) : undefined }),
         rateLimit: (key) => toolLimiter.take(fingerprint(key)),
         admission,
+        ownAudio,
       });
     },
     {

@@ -4,6 +4,13 @@ All notable changes to this project are documented here. Releases are made by
 [release-please](https://github.com/googleapis/release-please) from
 [Conventional Commits](https://www.conventionalcommits.org).
 
+## [1.0.0-rc.4](https://github.com/raya-voice-ai/bakbak-mcp/compare/v1.0.0-rc.3...v1.0.0-rc.4) (2026-12-13)
+
+
+### Features
+
+* speech_to_text tool, k1 transcription of WAV and MP3 files from a path or a link ([be947a6](https://github.com/raya-voice-ai/bakbak-mcp/commit/be947a6ccbf175dd25a0737d9444e203d55695d0))
+
 ## [1.0.0-rc.3](https://github.com/raya-voice-ai/bakbak-mcp/compare/v1.0.0-rc.2...v1.0.0-rc.3) (2026-11-22)
 
 

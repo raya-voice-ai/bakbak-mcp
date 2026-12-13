@@ -8,13 +8,13 @@
     "source": "github"
   },
   "websiteUrl": "https://bakbak.getraya.app",
-  "version": "1.0.0-rc.3",
+  "version": "1.0.0-rc.4",
   "packages": [
     {
       "registryType": "npm",
       "registryBaseUrl": "https://registry.npmjs.org",
       "identifier": "bakbak-mcp",
-      "version": "1.0.0-rc.3",
+      "version": "1.0.0-rc.4",
       "transport": {
         "type": "stdio"
       },

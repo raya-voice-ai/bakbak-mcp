@@ -7,6 +7,7 @@ import path from 'node:path';
 import { Client } from '@modelcontextprotocol/client';
 import { InMemoryTransport } from '@modelcontextprotocol/server';
 
+import type { AudioFetcher } from '../../src/audio/input.js';
 import { createSdkBackend } from '../../src/backend/sdk.js';
 import type { Backend } from '../../src/backend/types.js';
 import { createLocalDelivery } from '../../src/local/delivery.js';
@@ -24,7 +25,7 @@ export interface LocalHarness {
 
 export async function connectLocal(
   baseURL: string,
-  options: { apiKey?: string | undefined } = {},
+  options: { apiKey?: string | undefined; fetchAudio?: AudioFetcher } = {},
 ): Promise<LocalHarness> {
   const outputDir = await mkdtemp(path.join(tmpdir(), 'bakbak-mcp-out-'));
   const backend = createSdkBackend({ baseURL, logger: silentLogger });
@@ -35,6 +36,8 @@ export async function connectLocal(
     voices: new VoiceCache(),
     delivery: createLocalDelivery(outputDir),
     logger: silentLogger,
+    inputDir: outputDir,
+    ...(options.fetchAudio !== undefined && { fetchAudio: options.fetchAudio }),
   });
   const [serverSide, clientSide] = InMemoryTransport.createLinkedPair();
   await server.connect(serverSide);

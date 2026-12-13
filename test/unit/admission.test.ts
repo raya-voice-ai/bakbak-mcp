@@ -37,6 +37,25 @@ describe('Admission', () => {
     expect('refused' in refused && refused.refused.message).toMatch(/busy/);
   });
 
+  it('counts speech_to_text calls per key apart from text_to_speech, in the same byte budget', () => {
+    const a = admission();
+    const tts = a.admit('k', MB) as Ticket;
+    a.admit('k', MB); // text_to_speech is now full for k
+    const first = a.admitTranscription('k', 2 * MB) as Ticket;
+    a.admitTranscription('k', 2 * MB);
+    const third = a.admitTranscription('k', 2 * MB);
+    expect('refused' in third && third.refused.message).toMatch(
+      /2 speech_to_text calls are already running/,
+    );
+    first.release();
+    expect('release' in a.admitTranscription('k', 2 * MB)).toBe(true);
+    // 1 + 1 + 2 + 2 MB held; a 20 MB transcription would pass 25 MB.
+    const busy = a.admitTranscription('other', 20 * MB);
+    expect('refused' in busy && busy.refused).toMatchObject({ retryable: true });
+    tts.release();
+    expect('release' in a.admitTranscription('other', 19 * MB)).toBe(true);
+  });
+
   it('estimates generously from characters and format', () => {
     // 20,000 characters of 24 kHz f32: 20,000 × 0.15 s × 96,000 B/s ≈ 288 MB.
     expect(

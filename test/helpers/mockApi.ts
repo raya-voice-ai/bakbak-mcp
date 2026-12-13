@@ -1,7 +1,8 @@
 /**
  * A mock Bakbak API on a random local port: `GET /v1/voices`,
- * `POST /v1/text-to-speech`, `POST /v1/text-to-speech/stream` and the
- * WebSocket at `/v1/text-to-speech/ws`, with the API's error shapes.
+ * `POST /v1/text-to-speech`, `POST /v1/text-to-speech/stream`, the
+ * WebSocket at `/v1/text-to-speech/ws` and `POST /transcribe` (k1), with the
+ * API's error shapes.
  *
  * Audio is deterministic: every request yields `SAMPLES_PER_CHAR` samples per
  * code point of text, each sample holding the request's 1-based sequence
@@ -33,6 +34,54 @@ export interface RecordedRequest {
   body: Record<string, unknown> | undefined;
   /** For WebSocket messages. */
   transport: 'http' | 'ws';
+  /** `POST /transcribe`: the uploaded file part. */
+  file?: { name: string; contentType: string; data: Buffer } | undefined;
+}
+
+/** What `POST /transcribe` answers: this text, once per second of audio, in segments. */
+export const TRANSCRIPT_TEXT = 'नमस्ते, आपका ऑर्डर ₹7,000 का है।';
+const STT_LANGUAGES = ['as', 'bn', 'en', 'gu', 'hi', 'kn', 'ml', 'mr', 'or', 'pa', 'ta', 'te'];
+
+/** Splits a multipart/form-data body into its text fields and its file part. */
+export function parseMultipart(
+  body: Buffer,
+  contentType: string,
+): { fields: Record<string, string>; file: RecordedRequest['file'] } {
+  const boundary = /boundary=(?:"([^"]+)"|([^;]+))/i.exec(contentType);
+  const marker = Buffer.from(`--${boundary?.[1] ?? boundary?.[2] ?? ''}`);
+  const fields: Record<string, string> = {};
+  let file: RecordedRequest['file'];
+  let at = body.indexOf(marker);
+  while (at >= 0) {
+    const next = body.indexOf(marker, at + marker.length);
+    if (next < 0) break;
+    const part = body.subarray(at + marker.length + 2, next - 2); // past CRLF, before CRLF
+    const split = part.indexOf('\r\n\r\n');
+    const head = part.subarray(0, split).toString('utf8');
+    const data = part.subarray(split + 4);
+    const name = /name="([^"]*)"/.exec(head)?.[1] ?? '';
+    const filename = /filename="([^"]*)"/.exec(head)?.[1];
+    if (filename === undefined) fields[name] = data.toString('utf8');
+    else {
+      file = {
+        name: filename,
+        contentType: /content-type:\s*([^\r\n]+)/i.exec(head)?.[1] ?? '',
+        data: Buffer.from(data),
+      };
+    }
+    at = next;
+  }
+  return { fields, file };
+}
+
+/** Seconds of audio in a WAV file (16-bit mono assumed from its header), or 1 for MP3. */
+function audioSeconds(data: Buffer): number {
+  if (data.subarray(0, 4).toString() === 'RIFF' && data.length >= 44) {
+    const rate = data.readUInt32LE(24);
+    const bytesPerSecond = data.readUInt32LE(28) || rate * 2;
+    return (data.length - 44) / bytesPerSecond;
+  }
+  return 1;
 }
 
 export interface MockErrorResponse {
@@ -168,12 +217,23 @@ export async function startMockApi(): Promise<MockApi> {
     req.on('end', () => {
       void (async () => {
         const path = (req.url ?? '/').split('?')[0] ?? '/';
-        const raw = Buffer.concat(chunks).toString('utf8');
+        const bytes = Buffer.concat(chunks);
+        const contentType = req.headers['content-type'] ?? '';
         let body: Record<string, unknown> | undefined;
-        try {
-          body = raw ? (JSON.parse(raw) as Record<string, unknown>) : undefined;
-        } catch {
-          body = undefined;
+        let file: RecordedRequest['file'];
+        if (contentType.startsWith('multipart/form-data')) {
+          const form = parseMultipart(bytes, contentType);
+          body = form.fields;
+          file = form.file;
+        } else {
+          try {
+            body =
+              bytes.length > 0
+                ? (JSON.parse(bytes.toString('utf8')) as Record<string, unknown>)
+                : undefined;
+          } catch {
+            body = undefined;
+          }
         }
         const recorded: RecordedRequest = {
           method: req.method ?? 'GET',
@@ -181,6 +241,7 @@ export async function startMockApi(): Promise<MockApi> {
           headers: req.headers,
           body,
           transport: 'http',
+          file,
         };
         requests.push(recorded);
         if (req.headers['x-api-key'] !== TEST_KEY) {
@@ -201,6 +262,53 @@ export async function startMockApi(): Promise<MockApi> {
             200,
             { voices: VOICES, count: VOICES.length },
             { 'X-Request-Id': 'req_voices' },
+          );
+          return;
+        }
+        if (req.method === 'POST' && path === '/transcribe') {
+          const fields = (body ?? {}) as Record<string, string>;
+          const n = ++seq;
+          const headers = { 'X-Request-Id': `req_stt_${n}` };
+          if (fields.model !== 'k1') {
+            sendJson(res, 400, { detail: 'this mock answers model=k1 only' }, headers);
+            return;
+          }
+          if (fields.language !== undefined && !STT_LANGUAGES.includes(fields.language)) {
+            sendJson(res, 422, { detail: `Unsupported language: ${fields.language}` }, headers);
+            return;
+          }
+          const data = file?.data ?? Buffer.alloc(0);
+          const wav = data.subarray(0, 4).toString() === 'RIFF';
+          const mp3 = data.subarray(0, 3).toString() === 'ID3' || data[0] === 0xff;
+          if (!wav && !mp3) {
+            sendJson(
+              res,
+              400,
+              { detail: 'Invalid or unsupported audio file (expected WAV or MP3)' },
+              headers,
+            );
+            return;
+          }
+          if (api.delayMs > 0) await new Promise((r) => setTimeout(r, api.delayMs));
+          const seconds = Math.max(1, Math.round(audioSeconds(data)));
+          const language = fields.language ?? 'hi';
+          const segments = Array.from({ length: seconds }, (_, i) => ({
+            start_ms: i * 1000,
+            end_ms: (i + 1) * 1000,
+            text: TRANSCRIPT_TEXT,
+            language,
+          }));
+          sendJson(
+            res,
+            200,
+            {
+              transcript: segments.map((g) => g.text).join(' '),
+              status: 'success',
+              language,
+              duration_ms: Math.round(audioSeconds(data) * 1000),
+              segments,
+            },
+            headers,
           );
           return;
         }

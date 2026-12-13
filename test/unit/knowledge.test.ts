@@ -67,6 +67,10 @@ describe('bundled pages', () => {
       '/text-to-speech/use-cases',
       '/text-to-speech/best-practices',
       '/get-started/tts-quickstart',
+      '/get-started/stt-quickstart',
+      '/speech-to-text/overview',
+      '/speech-to-text/streaming',
+      '/speech-to-text-legacy/overview',
       '/sdks/python',
       '/sdks/javascript',
       '/integrations/livekit',
@@ -75,6 +79,8 @@ describe('bundled pages', () => {
       '/api-reference/text-to-speech/create-speech',
       '/api-reference/text-to-speech/stream-speech',
       '/api-reference/voices/list-voices',
+      '/api-reference/speech-to-text/real-time-stream',
+      '/api-reference/speech-to-text/transcribe',
       '/llms.txt',
     ]);
     for (const page of PAGES) {

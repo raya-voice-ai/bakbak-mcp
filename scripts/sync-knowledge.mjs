@@ -1,5 +1,5 @@
 // Copies the upstream pages of the developer documentation pack into
-// knowledge/upstream/: the SDK and plugin READMEs, their examples, and three
+// knowledge/upstream/: the SDK and plugin READMEs, their examples, and five
 // pages of the documentation site (https://docs.bakbak.si, Fern). Each file gets
 // a small front matter (id, title, description, url) that build-knowledge.mjs
 // reads. Links to the documentation site's old address (docs.litwizlabs.com)
@@ -122,7 +122,7 @@ const SOURCES = [
     id: 'python-sdk',
     title: 'Python SDK reference (bakbak-python)',
     description:
-      'The Python SDK README: install, configuration, whole files, SSE streaming, the WebSocket (contexts, send_stream, cancel), voices, segmentation, errors, retries, latency tips.',
+      'The Python SDK README: install, configuration, whole files, SSE streaming, the WebSocket (contexts, send_stream, cancel), voices, speech to text (stt.transcribe, real-time stt.stream), segmentation, errors, retries, latency tips.',
     repo: 'python',
     path: 'README.md',
     url: 'https://github.com/raya-voice-ai/bakbak-python#readme',
@@ -132,7 +132,7 @@ const SOURCES = [
     id: 'javascript-sdk',
     title: 'JavaScript SDK reference (bakbak on npm)',
     description:
-      'The JavaScript/TypeScript SDK README: install, whole files, SSE streaming, the WebSocket (contexts, sendStream, cancel, telephony), segmentation, formats, configuration, errors, retries, runtimes and browsers.',
+      'The JavaScript/TypeScript SDK README: install, whole files, SSE streaming, the WebSocket (contexts, sendStream, cancel, telephony), speech to text (stt.transcribe, real-time stt.stream), segmentation, formats, configuration, errors, retries, runtimes and browsers.',
     repo: 'js',
     path: 'README.md',
     url: 'https://github.com/raya-voice-ai/bakbak-js#readme',
@@ -142,7 +142,7 @@ const SOURCES = [
     id: 'livekit-plugin',
     title: 'LiveKit Agents plugin reference (livekit-plugins-bakbak)',
     description:
-      'The LiveKit plugin README: install, quickstart, every bakbak.TTS option, voices, language codes, WebSocket and HTTP transports, sentence tokenizer, errors and retries, migration from livekit-plugins-raya.',
+      'The LiveKit plugin README: install, quickstart, every bakbak.TTS and bakbak.STT option, voices, language codes, WebSocket and HTTP transports, speech to text with turn detection, sentence tokenizer, errors and retries, migration from livekit-plugins-raya.',
     repo: 'livekit',
     path: 'README.md',
     url: 'https://github.com/raya-voice-ai/livekit-plugins-bakbak#readme',
@@ -178,6 +178,26 @@ const SOURCES = [
     url: `${DOCS_SITE}/text-to-speech/output-formats`,
     transform: mdx,
   },
+  {
+    id: 'speech-to-text',
+    title: 'Speech to text (k1): overview and whole files',
+    description:
+      'Bakbak STT with the k1 model: languages, output styles, POST /transcribe with model=k1 (fields, response with language, duration_ms and segments), billing and concurrency.',
+    repo: 'docs',
+    path: 'fern/docs/pages/speech-to-text/overview.mdx',
+    url: `${DOCS_SITE}/speech-to-text/overview`,
+    transform: mdx,
+  },
+  {
+    id: 'speech-to-text-streaming',
+    title: 'Real-time speech to text (WebSocket stream)',
+    description:
+      'The /v1/speech-to-text/stream protocol: start message, audio formats and sample rates, tokens (final and non-final), endpoint detection, finalize, keepalive and ping, errors and close codes, examples.',
+    repo: 'docs',
+    path: 'fern/docs/pages/speech-to-text/streaming.mdx',
+    url: `${DOCS_SITE}/speech-to-text/streaming`,
+    transform: mdx,
+  },
   ...[
     ['quickstart.py', 'List voices, synthesize a whole file and save it.'],
     ['streaming.py', 'Stream one request over SSE and write the audio as it arrives.'],
@@ -185,6 +205,8 @@ const SOURCES = [
     ['llm_streaming.py', "Speak an LLM's reply while it is still being written (send_stream)."],
     ['telephony.py', '8 kHz μ-law for phone calls over the WebSocket.'],
     ['bench_ttfa.py', 'Measure time to first audio: SSE against the WebSocket.'],
+    ['stt_file.py', 'Transcribe a WAV or MP3 file with k1 (stt.transcribe).'],
+    ['stt_realtime.py', 'Transcribe audio in real time with k1 (stt.stream), printing events.'],
     ['_settings.py', 'Settings shared by the Python examples (voice, language, model).'],
   ].map(([file, note]) => ({
     id: `examples/python/${file}`,
@@ -202,6 +224,8 @@ const SOURCES = [
     ['llm-tokens.ts', "Speak an LLM's reply as it is written (sendStream)."],
     ['telephony-mulaw.ts', '8 kHz μ-law for telephony over the WebSocket.'],
     ['bench-ttfa.ts', 'Time to first audio, p50/p95, SSE against the WebSocket.'],
+    ['stt-file.ts', 'Transcribe a WAV or MP3 file with k1 (stt.transcribe).'],
+    ['stt-realtime.ts', 'Transcribe audio in real time with k1 (stt.stream), reading events.'],
     ['_env.ts', 'Settings shared by the JavaScript examples.'],
   ].map(([file, note]) => ({
     id: `examples/javascript/${file}`,
@@ -215,9 +239,13 @@ const SOURCES = [
   ...[
     [
       'agent.py',
-      'A complete Hindi LiveKit voice agent: Deepgram STT, an OpenAI LLM and Bakbak TTS.',
+      'A complete Hindi LiveKit voice agent: Bakbak STT (k1), an OpenAI LLM and Bakbak TTS.',
     ],
     ['synthesize_to_wav.py', 'Use the plugin outside a room: synthesize to a WAV file.'],
+    [
+      'transcribe_wav.py',
+      'Use bakbak.STT outside a room: transcribe a WAV file in real time or as one request.',
+    ],
   ].map(([file, note]) => ({
     id: `examples/livekit/${file}`,
     title: `LiveKit example: ${file}`,

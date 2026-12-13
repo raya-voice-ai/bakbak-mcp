@@ -54,6 +54,37 @@ describe.skipIf(!LIVE)('live: local mode', () => {
     );
   });
 
+  it('speech to text: transcribes what text_to_speech said, with k1', async () => {
+    const tts = await h.client.callTool({
+      name: 'text_to_speech',
+      arguments: { text: 'नमस्ते, आपका ऑर्डर कल तक पहुँच जाएगा।', language: 'hi' },
+    });
+    expect(tts.isError, textOf(tts)).toBeFalsy();
+    const { file_path } = tts.structuredContent as { file_path: string };
+    const started = performance.now();
+    const result = await h.client.callTool({
+      name: 'speech_to_text',
+      arguments: { file_path, language: 'hi', timestamps: true },
+    });
+    const ms = performance.now() - started;
+    expect(result.isError, textOf(result)).toBeFalsy();
+    const out = result.structuredContent as {
+      transcript: string;
+      language: string;
+      duration_seconds: number;
+      segments: { start_ms: number; end_ms: number; text: string }[];
+      request_id: string;
+    };
+    // k1's default style writes English words in Latin script: "order", not "ऑर्डर".
+    expect(out.transcript).toMatch(/पहुँच/);
+    expect(out.transcript).toMatch(/order|ऑर्डर/i);
+    expect(out.language).toBe('hi');
+    expect(out.duration_seconds).toBeGreaterThan(0.5);
+    expect(out.segments.length).toBeGreaterThan(0);
+    expect(out.request_id).toBeTruthy();
+    console.info(`live local speech_to_text (k1, whole file): ${Math.round(ms)} ms`);
+  });
+
   it('whole file: reports API errors as tool errors', async () => {
     const result = await h.client.callTool({
       name: 'text_to_speech',

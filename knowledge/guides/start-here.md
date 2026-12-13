@@ -1,14 +1,16 @@
 ---
 id: start-here
 title: Start here: choose how to integrate Bakbak
-description: What Bakbak is, the facts every integration needs, and which SDK, plugin or API to use for each platform.
+description: What Bakbak is, the facts every integration needs, and which SDK, plugin or API to use for each platform, for text to speech and speech to text.
 ---
 
 # Start here: choose how to integrate Bakbak
 
-Bakbak is Raya's text-to-speech API: natural speech in Hindi, nine other Indian
-languages, and Indian and US English, as whole files, as a stream, or over a
-WebSocket built for voice agents.
+Bakbak is Raya's speech API. Text to speech: natural speech in Hindi, nine other
+Indian languages, and Indian and US English, as whole files, as a stream, or over a
+WebSocket built for voice agents. Speech to text: the k1 model transcribes twelve
+languages, code-mixed speech included, from whole files or in real time (see
+[Speech to text](#speech-to-text-k1)).
 
 This page is the map. Pick your row in [Which integration fits your platform](#which-integration-fits-your-platform),
 then read the page it names with `read_docs`.
@@ -83,6 +85,24 @@ LiveKit Agents for Node.js (agents-js) has no Bakbak plugin yet. Use the Python
 plugin, or wrap the JavaScript SDK's WebSocket in a custom agents-js TTS class
 following `voice-agents`.
 
+## Speech to text (k1)
+
+| | |
+|---|---|
+| Whole files | `POST /transcribe`, `multipart/form-data` with `file` (WAV or MP3, up to 32 MiB) and `model=k1`. Always send `model=k1`: without it the request goes to the legacy `standard` model. |
+| Real time | `wss://hub.getraya.app/v1/speech-to-text/stream`: a JSON start message, then binary audio (`pcm_s16le`, `pcm_f32le`, `mulaw` or `alaw`, 8 to 48 kHz); token messages come back as words are recognised. |
+| Languages | `as bn en gu hi kn ml mr or pa ta te`; `language` (files) or `language_hints` (real time) is optional. |
+| Output | Formatted by default (punctuation, digits, ₹ amounts, English words in Latin script); `style`: `formatted`, `mixed`, `native` or `auto`. |
+| Billing | Per second of audio (whole files rounded up to the next second); each transcription holds one of the account's STT concurrency slots. |
+
+| You are building | Use | Read |
+|---|---|---|
+| Transcribe recordings, call logs, uploads | `client.stt.transcribe(...)` in either SDK, or `POST /transcribe` | `speech-to-text`, `python-sdk`, `javascript-sdk` |
+| Live captions, phone calls, your own agent loop | `client.stt.stream(...)` in either SDK: it reconnects and replays unconfirmed audio by itself | `speech-to-text-streaming` |
+| A LiveKit Agents voice agent hearing users | `stt=bakbak.STT(...)` from `livekit-plugins-bakbak` | `livekit-plugin` |
+| Any other language | The WebSocket protocol directly | `speech-to-text-streaming` |
+| Transcription from an AI assistant (no code) | This MCP server's `speech_to_text` tool | `mcp-server` |
+
 ## Choosing a transport
 
 | Transport | Latency | Use when |
@@ -103,6 +123,7 @@ following `voice-agents`.
 
 - Docs site: https://docs.bakbak.si. Text to speech: `/text-to-speech/overview`,
   `/text-to-speech/output-formats`, `/text-to-speech/websocket`, `/text-to-speech/errors`;
+  speech to text: `/speech-to-text/overview`, `/speech-to-text/streaming`;
   SDKs: `/sdks/python`, `/sdks/javascript`; integrations: `/integrations/livekit`,
   `/integrations/mcp`; API reference: `/api-reference/introduction`. Add `.md` to any
   page URL for Markdown; https://docs.bakbak.si/llms.txt lists every page. It replaces

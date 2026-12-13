@@ -51,7 +51,37 @@ export function rateLimitedError(retryAfterSeconds: number): CallToolResult {
   });
 }
 
-function nextStepFor(info: BackendErrorInfo, mode: ServerMode, baseURL: string): string {
+/** The tool an API error came from, for advice that fits it. */
+export type ApiTool = 'text_to_speech' | 'speech_to_text';
+
+/** Advice for speech_to_text where it differs from synthesis; undefined to use the shared advice. */
+function transcriptionStep(info: BackendErrorInfo): string | undefined {
+  if (info.connection && info.type === 'APITimeoutError') {
+    return 'The service took too long to answer. Try again in a moment, or with a shorter file.';
+  }
+  switch (info.status) {
+    case 400:
+    case 422:
+      return 'Fix what the message names: language must be one of as, bn, en, gu, hi, kn, ml, mr, or, pa, ta, te (or omitted), style one of formatted, mixed, native, auto, and the file a valid WAV or MP3.';
+    case 404:
+      return 'The speech to text endpoint was not found. Check BAKBAK_BASE_URL, or report it to support@getraya.app.';
+    case 413:
+      return 'The file is over 32 MB. Split it, or convert it to MP3 (for example ffmpeg -i in.wav -ac 1 -b:a 64k out.mp3).';
+    case 429:
+      return "Too many transcriptions at once for this account (each holds one of the account's speech to text slots). Wait a few seconds and try again, one file at a time.";
+    default:
+      return undefined;
+  }
+}
+
+function nextStepFor(
+  info: BackendErrorInfo,
+  mode: ServerMode,
+  baseURL: string,
+  tool: ApiTool,
+): string {
+  const specific = tool === 'speech_to_text' ? transcriptionStep(info) : undefined;
+  if (specific !== undefined) return specific;
   if (info.type === 'StreamInterruptedError') {
     return 'The audio stream broke part-way, so nothing was saved. Try again; if it keeps failing, use shorter text.';
   }
@@ -101,6 +131,7 @@ export function apiError(
   info: BackendErrorInfo,
   mode: ServerMode,
   baseURL: string,
+  tool: ApiTool = 'text_to_speech',
 ): CallToolResult {
   const audioNote =
     info.type === 'StreamInterruptedError' && info.audioBytes !== undefined
@@ -108,7 +139,7 @@ export function apiError(
       : '';
   return toolError({
     message: `${info.message}${audioNote}`,
-    next_step: nextStepFor(info, mode, baseURL),
+    next_step: nextStepFor(info, mode, baseURL, tool),
     status: info.status,
     error_code: info.errorCode,
     request_id: info.requestId,

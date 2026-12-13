@@ -30,6 +30,8 @@ import type {
   StreamedPieces,
   SynthesisParams,
   SynthesizedAudio,
+  Transcribed,
+  TranscribeParams,
   TtsClient,
   Voice,
 } from './types.js';
@@ -117,6 +119,33 @@ class SdkClient implements TtsClient {
     });
   }
 
+  transcribe(params: TranscribeParams, options: CallOptions = {}): Promise<Transcribed> {
+    return this.track(async () => {
+      const result = await this.sdk.stt.transcribe(
+        {
+          file: params.audio,
+          filename: params.filename,
+          model: 'k1',
+          ...(params.language !== undefined && { language: params.language }),
+          ...(params.style !== undefined && { style: params.style }),
+        },
+        { signal: options.signal },
+      );
+      return {
+        transcript: result.transcript,
+        language: result.language,
+        duration_ms: result.duration_ms,
+        segments: result.segments.map((s) => ({
+          start_ms: s.start_ms,
+          end_ms: s.end_ms,
+          text: s.text,
+          ...(s.language !== undefined && { language: s.language }),
+        })),
+        requestId: result.requestId,
+      };
+    });
+  }
+
   streamPieces(
     pieces: readonly string[],
     params: Omit<SynthesisParams, 'text'>,
@@ -190,7 +219,7 @@ class SdkClient implements TtsClient {
 function failingClient(error: unknown): TtsClient {
   const fail = (): Promise<never> =>
     Promise.reject(error instanceof Error ? error : new Error(String(error)));
-  return { listVoices: fail, generate: fail, streamPieces: fail };
+  return { listVoices: fail, generate: fail, streamPieces: fail, transcribe: fail };
 }
 
 /** Creates the SDK-backed {@link Backend}. */

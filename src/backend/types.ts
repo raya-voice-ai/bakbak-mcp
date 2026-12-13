@@ -38,6 +38,28 @@ export type Encoding = (typeof KNOWN_ENCODINGS)[number] | (string & {});
 
 export const KNOWN_SAMPLE_RATES = [8000, 16000, 22050, 24000] as const;
 
+/** Languages k1 transcribes. Open like the others: the API validates. */
+export const KNOWN_STT_LANGUAGES = [
+  'as',
+  'bn',
+  'en',
+  'gu',
+  'hi',
+  'kn',
+  'ml',
+  'mr',
+  'or',
+  'pa',
+  'ta',
+  'te',
+] as const;
+
+/** k1's output styles; `formatted` is the API's default. */
+export const KNOWN_STT_STYLES = ['formatted', 'mixed', 'native', 'auto'] as const;
+
+/** The largest file `POST /transcribe` accepts. */
+export const MAX_TRANSCRIBE_BYTES = 32 * 1024 * 1024;
+
 /** The API's `output_format` object. */
 export interface OutputFormat {
   container: Container;
@@ -77,6 +99,32 @@ export interface StreamedPieces {
   bytes: number;
 }
 
+/** One whole-file transcription (`POST /transcribe`, model k1), in wire names. */
+export interface TranscribeParams {
+  /** A whole WAV or MP3 file. */
+  audio: Uint8Array;
+  /** The name sent with the file (for the service's logs). */
+  filename: string;
+  language?: string | undefined;
+  style?: string | undefined;
+}
+
+export interface TranscriptSegment {
+  start_ms: number;
+  end_ms: number;
+  text: string;
+  language?: string | undefined;
+}
+
+export interface Transcribed {
+  transcript: string;
+  /** The main language k1 heard. */
+  language: string | undefined;
+  duration_ms: number | undefined;
+  segments: TranscriptSegment[];
+  requestId: string | undefined;
+}
+
 export interface CallOptions {
   signal?: AbortSignal | undefined;
   /** Called after each piece of a multi-piece synthesis finishes (1-based). */
@@ -86,6 +134,8 @@ export interface CallOptions {
 /** Bakbak, as seen with one API key. */
 export interface TtsClient {
   listVoices(options?: CallOptions): Promise<Voice[]>;
+  /** `POST /transcribe` with `model=k1`: a whole file's transcript. */
+  transcribe(params: TranscribeParams, options?: CallOptions): Promise<Transcribed>;
   /** `POST /v1/text-to-speech`: one request, the whole file. */
   generate(params: SynthesisParams, options?: CallOptions): Promise<SynthesizedAudio>;
   /**

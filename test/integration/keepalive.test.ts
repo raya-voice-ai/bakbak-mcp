@@ -78,9 +78,11 @@ it('sends keep-alive comments on 2026-07-28 calls', async () => {
   const result = await client.callTool(CALL);
   expect(result.isError).toBeFalsy();
   await client.close();
-  const call = bodies.find((t) => t.includes('audio_url'));
+  // The result's value, not the tool list (speech_to_text takes an audio_url argument).
+  const marker = '"audio_url":"';
+  const call = bodies.find((t) => t.includes(marker));
   expect(call).toBeDefined();
-  expect(
-    call!.slice(0, call!.indexOf('audio_url')).match(/^:/gm)?.length ?? 0,
-  ).toBeGreaterThanOrEqual(3);
+  expect(call!.slice(0, call!.indexOf(marker)).match(/^:/gm)?.length ?? 0).toBeGreaterThanOrEqual(
+    3,
+  );
 });

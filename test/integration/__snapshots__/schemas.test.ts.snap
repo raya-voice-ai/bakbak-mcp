@@ -219,6 +219,148 @@ exports[`tool schemas > hosted mode matches the snapshot 1`] = `
     "_meta": undefined,
     "annotations": {
       "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": true,
+      "readOnlyHint": true,
+      "title": "Speech to text",
+    },
+    "description": "Transcribe speech in a WAV or MP3 file (up to 32 MB) with Bakbak's k1 model: Indian languages and English, including code-mixed speech. Give audio_url: a public http(s) link to the file, such as a text_to_speech download link. Uses Bakbak credits for every second of audio, so call it once per file and do not retry a success. Returns the transcript and the language heard; set timestamps for one segment per utterance with start and end times. Other formats (M4A, OGG, WebM, FLAC) must be converted to WAV or MP3 first.",
+    "execution": undefined,
+    "icons": undefined,
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false,
+      "properties": {
+        "audio_url": {
+          "description": "A public http(s) link to the WAV or MP3 file, such as a text_to_speech download link. Links that need a login are not fetched.",
+          "maxLength": 4096,
+          "minLength": 1,
+          "type": "string",
+        },
+        "language": {
+          "anyOf": [
+            {
+              "enum": [
+                "as",
+                "bn",
+                "en",
+                "gu",
+                "hi",
+                "kn",
+                "ml",
+                "mr",
+                "or",
+                "pa",
+                "ta",
+                "te",
+              ],
+              "type": "string",
+            },
+            {
+              "minLength": 1,
+              "type": "string",
+            },
+          ],
+          "description": "The main language of the speech, if known: as, bn, en, gu, hi, kn, ml, mr, or, pa, ta or te. If omitted, k1 detects it. Code-mixed speech (Hinglish) works either way.",
+        },
+        "style": {
+          "anyOf": [
+            {
+              "enum": [
+                "formatted",
+                "mixed",
+                "native",
+                "auto",
+              ],
+              "type": "string",
+            },
+            {
+              "minLength": 1,
+              "type": "string",
+            },
+          ],
+          "description": "Transcript style: formatted (the default: punctuation, digits and amounts like ₹7,000, English words in Latin script), mixed, native or auto.",
+        },
+        "timestamps": {
+          "default": false,
+          "description": "Also return segments: one per utterance, with start_ms, end_ms, text and language. For subtitles or finding where something was said.",
+          "type": "boolean",
+        },
+      },
+      "required": [
+        "audio_url",
+      ],
+      "type": "object",
+    },
+    "name": "speech_to_text",
+    "outputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false,
+      "properties": {
+        "duration_seconds": {
+          "description": "Length of the audio in seconds.",
+          "type": "number",
+        },
+        "language": {
+          "description": "The main language k1 heard.",
+          "type": "string",
+        },
+        "model": {
+          "type": "string",
+        },
+        "request_id": {
+          "description": "Bakbak request id, for support.",
+          "type": "string",
+        },
+        "segments": {
+          "description": "One per utterance; only with timestamps.",
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "end_ms": {
+                "type": "number",
+              },
+              "language": {
+                "type": "string",
+              },
+              "start_ms": {
+                "type": "number",
+              },
+              "text": {
+                "type": "string",
+              },
+            },
+            "required": [
+              "start_ms",
+              "end_ms",
+              "text",
+            ],
+            "type": "object",
+          },
+          "type": "array",
+        },
+        "source": {
+          "description": "The file or link transcribed.",
+          "type": "string",
+        },
+        "transcript": {
+          "description": "Everything said, as text.",
+          "type": "string",
+        },
+      },
+      "required": [
+        "transcript",
+        "model",
+        "source",
+      ],
+      "type": "object",
+    },
+    "title": "Speech to text",
+  },
+  {
+    "_meta": undefined,
+    "annotations": {
+      "destructiveHint": false,
       "idempotentHint": true,
       "openWorldHint": true,
       "readOnlyHint": true,
@@ -636,6 +778,150 @@ exports[`tool schemas > local mode matches the snapshot 1`] = `
       "type": "object",
     },
     "title": "Text to speech",
+  },
+  {
+    "_meta": undefined,
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": true,
+      "readOnlyHint": true,
+      "title": "Speech to text",
+    },
+    "description": "Transcribe speech in a WAV or MP3 file (up to 32 MB) with Bakbak's k1 model: Indian languages and English, including code-mixed speech. Give file_path for a file on this computer, or audio_url for a public link. Uses Bakbak credits for every second of audio, so call it once per file and do not retry a success. Returns the transcript and the language heard; set timestamps for one segment per utterance with start and end times. Other formats (M4A, OGG, WebM, FLAC) must be converted to WAV or MP3 first.",
+    "execution": undefined,
+    "icons": undefined,
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false,
+      "properties": {
+        "audio_url": {
+          "description": "A public http(s) link to the WAV or MP3 file, such as a text_to_speech download link. Links that need a login are not fetched.",
+          "maxLength": 4096,
+          "minLength": 1,
+          "type": "string",
+        },
+        "file_path": {
+          "description": "The WAV or MP3 file to transcribe: an absolute path, or a path relative to the output directory. Give file_path or audio_url.",
+          "minLength": 1,
+          "type": "string",
+        },
+        "language": {
+          "anyOf": [
+            {
+              "enum": [
+                "as",
+                "bn",
+                "en",
+                "gu",
+                "hi",
+                "kn",
+                "ml",
+                "mr",
+                "or",
+                "pa",
+                "ta",
+                "te",
+              ],
+              "type": "string",
+            },
+            {
+              "minLength": 1,
+              "type": "string",
+            },
+          ],
+          "description": "The main language of the speech, if known: as, bn, en, gu, hi, kn, ml, mr, or, pa, ta or te. If omitted, k1 detects it. Code-mixed speech (Hinglish) works either way.",
+        },
+        "style": {
+          "anyOf": [
+            {
+              "enum": [
+                "formatted",
+                "mixed",
+                "native",
+                "auto",
+              ],
+              "type": "string",
+            },
+            {
+              "minLength": 1,
+              "type": "string",
+            },
+          ],
+          "description": "Transcript style: formatted (the default: punctuation, digits and amounts like ₹7,000, English words in Latin script), mixed, native or auto.",
+        },
+        "timestamps": {
+          "default": false,
+          "description": "Also return segments: one per utterance, with start_ms, end_ms, text and language. For subtitles or finding where something was said.",
+          "type": "boolean",
+        },
+      },
+      "type": "object",
+    },
+    "name": "speech_to_text",
+    "outputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false,
+      "properties": {
+        "duration_seconds": {
+          "description": "Length of the audio in seconds.",
+          "type": "number",
+        },
+        "language": {
+          "description": "The main language k1 heard.",
+          "type": "string",
+        },
+        "model": {
+          "type": "string",
+        },
+        "request_id": {
+          "description": "Bakbak request id, for support.",
+          "type": "string",
+        },
+        "segments": {
+          "description": "One per utterance; only with timestamps.",
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "end_ms": {
+                "type": "number",
+              },
+              "language": {
+                "type": "string",
+              },
+              "start_ms": {
+                "type": "number",
+              },
+              "text": {
+                "type": "string",
+              },
+            },
+            "required": [
+              "start_ms",
+              "end_ms",
+              "text",
+            ],
+            "type": "object",
+          },
+          "type": "array",
+        },
+        "source": {
+          "description": "The file or link transcribed.",
+          "type": "string",
+        },
+        "transcript": {
+          "description": "Everything said, as text.",
+          "type": "string",
+        },
+      },
+      "required": [
+        "transcript",
+        "model",
+        "source",
+      ],
+      "type": "object",
+    },
+    "title": "Speech to text",
   },
   {
     "_meta": undefined,

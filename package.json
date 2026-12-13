@@ -1,6 +1,6 @@
 {
   "name": "bakbak-mcp",
-  "version": "1.0.0-rc.3",
+  "version": "1.0.0-rc.4",
   "description": "Official MCP server for the Bakbak speech API: text to speech and speech to text in Hindi, other Indian languages and English from Claude, Cursor, VS Code and other MCP clients.",
   "mcpName": "io.github.raya-voice-ai/bakbak-mcp",
   "license": "Apache-2.0",

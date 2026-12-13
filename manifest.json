@@ -3,7 +3,7 @@
   "manifest_version": "0.3",
   "name": "bakbak-mcp",
   "display_name": "Bakbak",
-  "version": "1.0.0-rc.3",
+  "version": "1.0.0-rc.4",
   "description": "Text to speech and speech to text in Hindi, other Indian languages and English, with audio files on your computer.",
   "long_description": "The official Bakbak MCP server. Ask Claude to read text aloud in Hindi, Marathi, Telugu, Kannada, Bengali, Assamese, Gujarati, Nepali, Malayalam, Tamil or English, and it saves a WAV or MP3 file in your Documents/Bakbak folder. Choose from Bakbak's voices, slow down or speed up standard voices, and synthesize long texts (up to 50,000 characters) into one file. It also transcribes WAV and MP3 recordings with Bakbak's k1 model, code-mixed speech included, with timestamps if you want them. You need a Bakbak API key from https://bakbak.getraya.app; synthesis and transcription use your Bakbak credits. It also carries Bakbak's developer documentation, so Claude can help you build with the Python and JavaScript SDKs, the LiveKit plugin, Pipecat, Twilio and other telephony, or the raw API.",
   "author": {
